@@ -42,11 +42,11 @@ function markdown(src) {
   return out.join("");
 }
 
-const head = (text, back) => h("div", { className: "top" }, h("button", { className: "x", "aria-label": "Назад", onclick: back }, "×"), h("b", {}, text));
+const head = (text, back) => h("div", { className: "top" }, h("button", { className: "x", "aria-label": "Назад", onclick: () => up(back) }, "×"), h("b", {}, text));
 const noteTitle = n => NOTES[n].match(/^# (.*)/m)[1];
 function notesHome() {
-  show(head("Грамматика", home), NOTE_GROUPS.map(g => [h("h2", {}, g.title),
-    g.notes.map(n => h("button", { className: "btn", onclick: () => note(n) }, noteTitle(n)))]).flat(2));
+  show(head("Грамматика", ""), NOTE_GROUPS.map(g => [h("h2", {}, g.title),
+    g.notes.map(n => h("button", { className: "btn", onclick: () => go("grammar/" + n) }, noteTitle(n)))]).flat(2));
 }
 function note(n) {
   const order = NOTE_GROUPS.flatMap(g => g.notes), next = order[order.indexOf(n) + 1];
@@ -54,9 +54,9 @@ function note(n) {
   const all = h("button", { className: "link", onclick: () => { const open = ans.some(d => !d.open); ans.forEach(d => d.open = open); } });
   const label = () => all.textContent = ans.some(d => !d.open) ? "Показать все ответы" : "Скрыть все ответы";
   ans.forEach(d => d.addEventListener("toggle", label)); label();
-  show(head("Грамматика", notesHome), h("h1", {}, noteTitle(n)), ans.length > 0 && all, body,
-    next && h("button", { className: "btn main", onclick: () => note(next) }, "Дальше: " + noteTitle(next)),
-    h("button", { className: "btn", onclick: notesHome }, "Ко всем темам"));
+  show(head("Грамматика", "grammar"), unread(), h("h1", {}, noteTitle(n)), ans.length > 0 && all, body,
+    next && h("button", { className: left ? "btn" : "btn main", onclick: () => go("grammar/" + next) }, "Дальше: " + noteTitle(next)),
+    h("button", { className: "btn", onclick: () => up("grammar") }, "Ко всем темам"));
 }
 
 const MORE = {};
@@ -64,16 +64,17 @@ for (const line of EXAMPLES.trim().split("\n")) { const [w, ...ex] = line.split(
 const examples = v => [v.ex, ...(MORE[v.w] || [])];
 const wordParts = extra => PARTS.filter(p => p.kind === "w" && !!p.extra === extra);
 function wordsHome() {
-  const list = p => h("button", { className: "btn part", onclick: () => words(p) },
+  const list = p => h("button", { className: "btn part", onclick: () => go("words/" + p.id) },
     h("div", { className: "row" }, h("b", {}, p.title), h("span", { className: "mute" }, `слов: ${p.ids.length / 2}`)));
-  show(head("Слова", home), h("h2", {}, "Слова к экзамену"), wordParts(false).map(list), h("h2", {}, "Остальной словарь"), wordParts(true).map(list));
+  show(head("Слова", ""), h("h2", {}, "Слова к экзамену"), wordParts(false).map(list), h("h2", {}, "Остальной словарь"), wordParts(true).map(list));
 }
-function words(p) {
+function words(p, focus) {
   const order = [...wordParts(false), ...wordParts(true)], next = order[order.indexOf(p) + 1];
-  show(head("Слова", wordsHome), h("h1", {}, p.title),
-    VOC.filter(v => v.part === p.id).map(v => h("div", { className: "word" }, h("b", {}, v.w), h("p", { className: "ru" }, v.ru), h("p", { className: "mute" }, v.def),
+  show(head("Слова", "words"), unread(), h("h1", {}, p.title),
+    VOC.filter(v => v.part === p.id).map(v => h("div", { className: "word" + (v.w === focus ? " focus" : "") }, h("b", {}, v.w), h("p", { className: "ru" }, v.ru), h("p", { className: "mute" }, v.def),
       h("ul", {}, examples(v).map(x => h("li", { innerHTML: esc(x).replace(/\{(.+?)\}/g, "<mark>$1</mark>") }))))),
-    h("button", { className: "btn main", onclick: () => start(p.id) }, "Проверить себя по этим словам"),
-    next && h("button", { className: "btn", onclick: () => words(next) }, "Дальше: " + next.title),
-    h("button", { className: "btn", onclick: wordsHome }, "Ко всем разделам"));
+    h("button", { className: left ? "btn" : "btn main", onclick: () => go("quiz/" + p.id) }, "Проверить себя по этим словам"),
+    next && h("button", { className: "btn", onclick: () => go("words/" + next.id) }, "Дальше: " + next.title),
+    h("button", { className: "btn", onclick: () => up("words") }, "Ко всем разделам"));
+  app.querySelector(".focus")?.scrollIntoView({ block: "center" });
 }
