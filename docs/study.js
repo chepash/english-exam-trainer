@@ -48,13 +48,20 @@ function notesHome() {
   show(head("Грамматика", ""), NOTE_GROUPS.map(g => [h("h2", {}, g.title),
     g.notes.map(n => h("button", { className: "btn", onclick: () => go("grammar/" + n) }, noteTitle(n)))]).flat(2));
 }
-function note(n) {
-  const order = NOTE_GROUPS.flatMap(g => g.notes), next = order[order.indexOf(n) + 1];
-  const body = h("div", { className: "note", innerHTML: markdown(NOTES[n]) }), ans = [...body.querySelectorAll("details")];
+// в строке с заголовком Questions — кнопка, которая открывает и скрывает ответы этого раздела
+function answersButton(title) {
+  const ans = []; for (let el = title.nextElementSibling; el && el.nodeName !== "H2"; el = el.nextElementSibling) if (el.nodeName === "DETAILS") ans.push(el);
+  if (!ans.length) return;
   const all = h("button", { className: "link", onclick: () => { const open = ans.some(d => !d.open); ans.forEach(d => d.open = open); } });
   const label = () => all.textContent = ans.some(d => !d.open) ? "Показать все ответы" : "Скрыть все ответы";
   ans.forEach(d => d.addEventListener("toggle", label)); label();
-  show(head("Грамматика", "grammar"), unread(), h("h1", {}, noteTitle(n)), ans.length > 0 && all, body,
+  const row = h("div", { className: "qhead" }); title.replaceWith(row); row.append(title, all);
+}
+function note(n) {
+  const order = NOTE_GROUPS.flatMap(g => g.notes), next = order[order.indexOf(n) + 1];
+  const body = colorNote(h("div", { className: "note", innerHTML: markdown(NOTES[n]) }));
+  body.querySelectorAll("h2").forEach(answersButton);
+  show(head("Грамматика", "grammar"), unread(), paint(h("h1", {}, noteTitle(n))), legend(body), body,
     next && h("button", { className: left ? "btn" : "btn main", onclick: () => go("grammar/" + next) }, "Дальше: " + noteTitle(next)),
     h("button", { className: "btn", onclick: () => up("grammar") }, "Ко всем темам"));
 }

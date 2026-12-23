@@ -44,9 +44,10 @@ function choices(q) {
 
 /* ---------- прогресс ---------- */
 let S = load(), saveFailed = false;
-function blank() { return { st: {}, ses: {}, exam: null, best: null, last: null }; }
+function blank() { return { st: {}, miss: {}, ses: {}, exam: null, best: null, last: null }; }
 function load() { try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return blank(); } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch { saveFailed = true; } }
+// S.miss — история ошибок, не стирается после верного ответа: id -> {n: сколько раз, g: последний неверный ответ, t: когда}
 const done = id => S.st[id] === 1, wrong = id => S.st[id] === 0;   // 1 — последний ответ верный, 0 — неверный
 const mistakes = () => Object.keys(S.st).filter(id => Q[id] && wrong(id));
 
@@ -121,6 +122,7 @@ function render(r) {
   if (name === "result" && known) { left = null; return showResult(arg); }
   if (name === "exam") return examHome();
   if (name === "progress") return transfer();
+  if (name === "report") return report();
   if (name === "grammar") return Object.hasOwn(NOTES, arg) ? note(arg) : notesHome();
   if (name === "words") { const p = PARTS.find(p => p.id === arg && p.kind === "w"); return p ? words(p, rest.slice(1).join("/")) : wordsHome(); }
   home();
@@ -153,6 +155,7 @@ function home() {
     h("h2", {}, "Вперемешку"),
     h("button", { className: "btn main", onclick: () => go("quiz/mix") }, `${MIX} вопросов: грамматика и слова`, cont("mix") && ` (${cont("mix")})`),
     h("button", { className: "btn", disabled: !er && !active("err"), onclick: () => go("quiz/err") }, er || active("err") ? `Работа над ошибками: ${er}` : "Ошибок для повторения нет"),
+    h("button", { className: "btn", onclick: () => go("report") }, "Экспорт отчёта об ошибках"),
     h("button", { className: "btn", onclick: () => go("exam") }, `Пробный экзамен: ${EXAM_PARTS} частей по ${EXAM_SIZE} вопросов`,
       h("div", { className: "mute" }, `Пройдено частей: ${S.exam ? S.exam.res.filter(Boolean).length : 0} из ${EXAM_PARTS}`, S.best != null && ` · лучший результат ${S.best}%`)),
     h("h2", {}, "Повторить материал"),
@@ -201,7 +204,8 @@ function transfer() {
 // объяснение к ответу, значение ошибочно выбранного слова и ссылка на правило или слово
 function why(q, given, ok) {
   const ru = q.kind === "w" && !ok && MEANING[gapless(given)];
-  return [h("p", {}, q.kind === "g" && h("b", {}, "Почему: "), q.e), ru && h("p", {}, `А «${given}» — ${ru}.`),
+  const text = h("p", {}, q.kind === "g" && h("b", {}, "Почему: "), q.e);
+  return [q.kind === "g" ? paint(text) : text, ru && h("p", {}, `А «${given}» — ${ru}.`),
     h("button", { className: "link", onclick: () => read(q.kind === "g" ? "grammar/" + q.note : `words/${q.part}/${q.word.w}`) }, q.kind === "g" ? "Открыть правило" : "Открыть слово")];
 }
 function ask(mode) {
@@ -213,7 +217,7 @@ function ask(mode) {
   body.append(...shuffle(opts).map(x => h("button", { className: "btn", onclick: e => {
     const ok = x === right;
     body.querySelectorAll("button").forEach(b => b.disabled = true);
-    S.st[q.id] = ok ? 1 : 0; s.res.push({ id: q.id, ok, given: x, right }); s.i++; save();
+    S.st[q.id] = ok ? 1 : 0; if (!ok) S.miss[q.id] = { n: (S.miss[q.id]?.n || 0) + 1, g: x, t: Date.now() }; s.res.push({ id: q.id, ok, given: x, right }); s.i++; save();
     if (ex) return next();
     e.currentTarget.classList.add(ok ? "ok" : "no");
     if (!ok) [...body.children].find(b => b.textContent === right).classList.add("ok");
@@ -240,6 +244,7 @@ function showResult(mode) {
     ex ? h("button", { className: "btn main", onclick: () => up("exam") }, "К частям экзамена")
       : (mode !== "err" || mistakes().length > 0) && h("button", { className: "btn main", onclick: () => go("quiz/" + mode, "replace") }, "Ещё раз"),
     h("button", { className: "btn", onclick: () => up("") }, "К списку"),
+    bad.length > 0 && h("button", { className: "btn", onclick: () => go("report") }, "Экспорт отчёта об ошибках"),
     bad.length > 0 && h("h2", {}, "Ошибки"),
     bad.map(r => { const q = Q[r.id]; return h("div", { className: "err" }, h("p", {}, q.q), h("p", { className: "mute" }, "Ваш ответ: " + r.given), h("p", {}, "Правильно: ", h("b", {}, r.right)), why(q, r.given)); }));
 }
